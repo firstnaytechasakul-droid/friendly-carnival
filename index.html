@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Werewolf Game</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-app-compat.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/firebase/9.23.0/firebase-database-compat.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f0f23);
+            color: #ffffff;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.8);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 30px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 15px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 1);
+        }
+
+        .header p {
+            font-size: 1.2em;
+            color: #cccccc;
+        }
+
+        .main-menu {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin: 0 auto;
+        }
+
+        .menu-card {
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 40px 20px;
+            border-radius: 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .menu-card:hover {
+            background: rgba(0, 0, 0, 0.8);
+            transform: translateY(-5px);
+        }
+
+        .menu-card h2 {
+            font-size: 2em;
+            margin-bottom: 15px;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 1);
+        }
+
+        .view {
+            display: none;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 40px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .view.active {
+            display: block;
+        }
+
+        .btn {
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 10px;
+            transition: all 0.3s ease;
+            color: white;
+        }
+
+        .btn-primary {
+            background: linear-gradient(145deg, #3b82f6, #1e40af);
+        }
+
+        .btn-danger {
+            background: linear-gradient(145deg, #ef4444, #dc2626);
+        }
+
+        .btn-warning {
+            background: linear-gradient(145deg, #f59e0b, #d97706);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(145deg, #6b7280, #4b5563);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .back-btn {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            color: white;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 10px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        input {
+            padding: 15px;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            border-radius: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            color: #ffffff;
+            font-size: 16px;
+            margin: 10px;
+            text-align: center;
+            min-width: 200px;
+        }
+
+        input::placeholder {
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .status {
+            padding: 10px;
+            border-radius: 8px;
+            margin: 15px 0;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .connected {
+            background: rgba(34, 197, 94, 0.3);
+            color: #ffffff;
+        }
+
+        .disconnected {
+            background: rgba(239, 68, 68, 0.3);
+            color: #ffffff;
+        }
+
+        .game-phase {
+            text-align: center;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            font-size: 18px;
+            font-weight: bold;
+            border: 2px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .phase-day {
+            background: rgba(245, 158, 11, 0.4);
+        }
+
+        .phase-night {
+            background: rgba(139, 69, 19, 0.4);
+        }
+
+        .phase-voting {
+            background: rgba(239, 68, 68, 0.4);
+        }
+
+        .voting-section {
+            margin: 30px 0;
+            display: none;
+        }
+
+        .voting-section.active {
+            display: block;
+        }
+
+        .players-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .player-card {
+            background: rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 255, 255, 0.3);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .player-card:hover {
+            background: rgba(0, 0, 0, 0.8);
+        }
+
+        .player-card.selected {
+            border-color: #ef4444;
+            background: rgba(239, 68, 68, 0.4);
+        }
+
+        .admin-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .notification {
+            background: rgba(59, 130, 246, 0.3);
+            border: 2px solid rgba(59, 130, 246, 0.5);
+            padding: 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+        }
+
+        .vote-results {
+            background: rgba(245, 158, 11, 0.2);
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        body.day-theme {
+            background: linear-gradient(135deg, #87CEEB, #FFE4B5, #F0E68C);
+            transition: background 2s ease;
+        }
+
+        body.night-theme {
+            background: linear-gradient(135deg, #191970, #4B0082, #2F4F4F);
+            transition: background 2s ease;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Main Menu -->
+        <div id="mainMenu">
+            <div class="header">
+                <h1>🐺 Werewolf Game</h1>
+                <p>เกมหมาป่าออนไลน์พร้อมระบบโหวต</p>
+                <div id="connectionStatus" class="status disconnected">กำลังเชื่อมต่อ...</div>
+            </div>
+
+            <div class="main-menu">
+                <div class="menu-card" onclick="showPlayerJoin()">
+                    <h2>👥 เข้าร่วมเกม</h2>
+                    <p>สำหรับผู้เล่น</p>
+                </div>
+                <div class="menu-card" onclick="showAdminLogin()">
+                    <h2>🎮 แอดมิน</h2>
+                    <p>สำหรับผู้ดำเนินเกม</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Player Join -->
+        <div id="playerJoin" class="view">
+            <button class="back-btn" onclick="backToMenu()">← กลับ</button>
+            <h2 style="text-align: center; margin-bottom: 30px;">👥 เข้าร่วมเกม</h2>
+            <div style="text-align: center;">
+                <input type="text" id="playerName" placeholder="ใส่ชื่อของคุณ" maxlength="20">
+                <br>
+                <button class="btn btn-primary" onclick="joinGame()">เข้าร่วมเกม</button>
+            </div>
+        </div>
+
+        <!-- Player Game View -->
+        <div id="playerGame" class="view">
+            <button class="back-btn" onclick="leaveGame()">← ออกจากเกม</button>
+            
+            <div style="background: rgba(0,0,0,0.4); padding: 20px; border-radius: 10px; text-align: center; margin: 20px 0;">
+                <h2 id="currentPlayerName"></h2>
+                <div class="status connected">🟢 ออนไลน์</div>
+            </div>
+
+            <div id="gamePhase" class="game-phase phase-day">
+                <span id="phaseText">🌅 Day Time</span>
+            </div>
+
+            <div style="text-align: center; margin: 30px 0;">
+                <button class="btn btn-warning" id="abilityBtn" onclick="useAbility()">✨ ใช้ความสามารถ</button>
+                <div id="abilityStatus" style="margin-top: 15px;"></div>
+            </div>
+
+            <!-- Voting Section -->
+            <div id="votingSection" class="voting-section">
+                <h3 style="text-align: center; margin-bottom: 20px;">🗳️ โหวตผู้เล่น</h3>
+                <div id="playersList" class="players-list"></div>
+                <div style="text-align: center;">
+                    <button class="btn btn-danger" id="voteBtn" onclick="submitVote()" disabled>โหวต</button>
+                    <button class="btn btn-secondary" onclick="clearVote()">ยกเลิก</button>
+                </div>
+                <div id="voteResults" class="vote-results hidden">
+                    <h4>📊 ผลการโหวต</h4>
+                    <div id="voteResultsList"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin Login -->
+        <div id="adminLogin" class="view">
+            <button class="back-btn" onclick="backToMenu()">← กลับ</button>
+            <h2 style="text-align: center; margin-bottom: 30px;">🔐 เข้าสู่ระบบแอดมิน</h2>
+            <div style="text-align: center;">
+                <input type="password" id="adminPass" placeholder="รหัสผ่านแอดมิน">
+                <br>
+                <button class="btn btn-danger" onclick="loginAdmin()">เข้าสู่ระบบ</button>
+                <p style="margin-top: 15px; opacity: 0.8;">รหัสผ่าน: <strong>ไก่จ๋าพารวย</strong></p>
+            </div>
+        </div>
+
+        <!-- Admin Panel -->
+        <div id="adminPanel" class="view">
+            <button class="back-btn" onclick="logoutAdmin()">← ออกจากระบบ</button>
+            <h2 style="text-align: center; margin-bottom: 30px;">🎮 แผงควบคุมแอดมิน</h2>
+
+            <div class="admin-controls">
+                <button class="btn btn-warning" onclick="setDayTime()">☀️ Day Time</button>
+                <button class="btn btn-primary" onclick="setNightTime()">🌙 Night Time</button>
+                <button class="btn btn-warning" onclick="startVoting()">🗳️ เริ่มโหวต</button>
+                <button class="btn btn-secondary" onclick="stopVoting()">⏹️ หยุดโหวต</button>
+                <button class="btn btn-primary" onclick="showAllVoteResults()">📊 ผลโหวต</button>
+                <button class="btn btn-danger" onclick="resetGame()">🔄 รีเซ็ต</button>
+            </div>
+
+            <div class="status connected">🟢 Real-time Monitoring</div>
+
+            <div id="adminGameState" class="game-phase phase-day">
+                <span id="adminPhaseText">🌅 Current: Day Time</span>
+            </div>
+
+            <div id="adminVoteResults" class="vote-results hidden">
+                <h3>📊 ผลโหวตสด</h3>
+                <div id="adminVoteResultsList"></div>
+            </div>
+
+            <div id="adminNotifications">
+                <p style="text-align: center; opacity: 0.7;">รอการแจ้งเตือน...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyDpepV_svPw8G1OTPRA2lDrR529_ldqO2g",
+            authDomain: "were-c782f.firebaseapp.com",
+            databaseURL: "https://were-c782f-default-rtdb.asia-southeast1.firebasedatabase.app",
+            projectId: "were-c782f",
+            storageBucket: "were-c782f.firebasestorage.app",
+            messagingSenderId: "929279875762",
+            appId: "1:929279875762:web:e8d750ec3ecd42dc3cc7ab"
+        };
+
+        let database, currentPlayer, selectedVoteTarget, isVotingActive = false, allPlayers = {}, listeners = [];
+
+        window.addEventListener('load', function() {
+            firebase.initializeApp(firebaseConfig);
+            database = firebase.database();
+            
+            database.ref('.info/connected').on('value', function(snapshot) {
+                const statusDiv = document.getElementById('connectionStatus');
+                if (snapshot.val()) {
+                    statusDiv.className = 'status connected';
+                    statusDiv.textContent = '✅ เชื่อมต่อสำเร็จ';
+                } else {
+                    statusDiv.className = 'status disconnected';
+                    statusDiv.textContent = '❌ การเชื่อมต่อขาดหาย';
+                }
+            });
+
+            database.ref('gameState').once('value').then(snapshot => {
+                if (!snapshot.exists()) {
+                    database.ref('gameState').set({phase: 'day', isVotingActive: false});
+                } else {
+                    applyTheme(snapshot.val().phase);
+                }
+            });
+        });
+
+        function showView(viewId) {
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById('mainMenu').style.display = 'none';
+            document.getElementById(viewId).classList.add('active');
+        }
+
+        function showPlayerJoin() {
+            showView('playerJoin');
+            document.getElementById('playerName').focus();
+        }
+
+        function showAdminLogin() {
+            showView('adminLogin');
+            document.getElementById('adminPass').focus();
+        }
+
+        function backToMenu() {
+            listeners.forEach(l => l.off && l.off());
+            listeners = [];
+            document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+            document.getElementById('mainMenu').style.display = 'block';
+        }
+
+        function joinGame() {
+            const name = document.getElementById('playerName').value.trim();
+            if (!name) return alert('กรุณาใส่ชื่อ');
+
+            currentPlayer = {id: Date.now(), name: name, abilityCount: 0, isAlive: true};
+
+            database.ref('players').child(currentPlayer.id).set(currentPlayer)
+                .then(() => {
+                    showView('playerGame');
+                    document.getElementById('currentPlayerName').textContent = name;
+                    updateAbilityStatus();
+                    startPlayerListeners();
+                })
+                .catch(e => alert('Error: ' + e.message));
+        }
+
+        function leaveGame() {
+            if (currentPlayer) database.ref('players').child(currentPlayer.id).remove();
+            backToMenu();
+        }
+
+        function startPlayerListeners() {
+            const gameListener = database.ref('gameState');
+            gameListener.on('value', snapshot => {
+                const state = snapshot.val();
+                if (state) {
+                    updateGamePhase(state);
+                    isVotingActive = state.isVotingActive;
+                    updateVotingSection();
+                }
+            });
+            listeners.push(gameListener);
+
+            const playersListener = database.ref('players');
+            playersListener.on('value', snapshot => {
+                allPlayers = snapshot.val() || {};
+                updatePlayersList();
+            });
+            listeners.push(playersListener);
+
+            const votesListener = database.ref('votes');
+            votesListener.on('value', snapshot => updateVoteResults(snapshot.val()));
+            listeners.push(votesListener);
+        }
+
+        function updateGamePhase(state) {
+            let text = '', cls = '';
+            
+            switch(state.phase) {
+                case 'day': text = '🌅 Day Time'; cls = 'phase-day'; break;
+                case 'night': text = '🌙 Night Time'; cls = 'phase-night'; break;
+                case 'voting': text = '🗳️ Voting Time'; cls = 'phase-voting'; break;
+            }
+
+            applyTheme(state.phase);
+            
+            const phase = document.getElementById('gamePhase');
+            const phaseText = document.getElementById('phaseText');
+            const adminPhase = document.getElementById('adminGameState');
+            const adminText = document.getElementById('adminPhaseText');
+            
+            if (phase) phase.className = `game-phase ${cls}`;
+            if (phaseText) phaseText.textContent = text;
+            if (adminPhase) adminPhase.className = `game-phase ${cls}`;
+            if (adminText) adminText.textContent = `Current: ${text}`;
+        }
+
+        function applyTheme(phase) {
+            document.body.className = (phase === 'day' || phase === 'voting') ? 'day-theme' : 
+                                     (phase === 'night') ? 'night-theme' : '';
+        }
+
+        function updateVotingSection() {
+            const section = document.getElementById('votingSection');
+            if (isVotingActive) {
+                section.classList.add('active');
+            } else {
+                section.classList.remove('active');
+                clearVote();
+            }
+        }
+
+        function updatePlayersList() {
+            const list = document.getElementById('playersList');
+            if (!list) return;
+            
+            list.innerHTML = '';
+            Object.values(allPlayers).forEach(p => {
+                if (p.id !== currentPlayer?.id && p.isAlive) {
+                    const card = document.createElement('div');
+                    card.className = 'player-card';
+                    card.onclick = () => selectPlayer(p.id, card);
+                    card.innerHTML = `<div><strong>${p.name}</strong></div><div class="vote-count">0 โหวต</div>`;
+                    list.appendChild(card);
+                }
+            });
+        }
+
+        function selectPlayer(id, card) {
+            if (!isVotingActive) return;
+            document.querySelectorAll('.player-card').forEach(c => c.classList.remove('selected'));
+            selectedVoteTarget = id;
+            card.classList.add('selected');
+            document.getElementById('voteBtn').disabled = false;
+        }
+
+        function clearVote() {
+            selectedVoteTarget = null;
+            document.querySelectorAll('.player-card').forEach(c => c.classList.remove('selected'));
+            document.getElementById('voteBtn').disabled = true;
+        }
+
+        function submitVote() {
+            if (!selectedVoteTarget || !currentPlayer) return;
+
+            const vote = {
+                voterId: currentPlayer.id,
+                voterName: currentPlayer.name,
+                targetId: selectedVoteTarget,
+                timestamp: Date.now()
+            };
+
+            database.ref('votes').child(currentPlayer.id).set(vote)
+                .then(() => {
+                    alert('โหวตสำเร็จ!');
+                    clearVote();
+                    database.ref('notifications').push({
+                        playerName: currentPlayer.name,
+                        message: `${currentPlayer.name} ได้โหวตแล้ว`,
+                        type: 'vote',
+                        timestamp: Date.now(),
+                        time: new Date().toLocaleString('th-TH')
+                    });
+                })
+                .catch(e => alert('Error: ' + e.message));
+        }
+
+        function updateVoteResults(votes) {
+            if (!votes) return;
+
+            const counts = {}, names = {};
+            Object.values(votes).forEach(v => {
+                if (!counts[v.targetId]) {
+                    counts[v.targetId] = 0;
+                    names[v.targetId] = [];
+                }
+                counts[v.targetId]++;
+                names[v.targetId].push(v.voterName);
+            });
+
+            document.querySelectorAll('.player-card').forEach(card => {
+                const name = card.querySelector('strong').textContent;
+                const id = Object.keys(allPlayers).find(i => allPlayers[i].name === name);
+                const countDiv = card.querySelector('.vote-count');
+                if (countDiv && id) countDiv.textContent = `${counts[id] || 0} โหวต`;
+            });
+
+            let html = '';
+            Object.entries(counts).forEach(([id, count]) => {
+                const player = allPlayers[id];
+                if (player) {
+                    html += `<div style="margin: 10px 0; padding: 15px; background: rgba(255,255,255,0.1); border-radius: 10px;">
+                        <strong>${player.name}</strong>: ${count} โหวต<br>
+                        <small>โดย: ${names[id].join(', ')}</small>
+                    </div>`;
+                }
+            });
+
+            const results = document.getElementById('voteResults');
+            const resultsList = document.getElementById('voteResultsList');
+            const adminResults = document.getElementById('adminVoteResults');
+            const adminList = document.getElementById('adminVoteResultsList');
+
+            if (html) {
+                if (resultsList) {
+                    resultsList.innerHTML = html;
+                    results.classList.remove('hidden');
+                }
+                if (adminList) {
+                    adminList.innerHTML = html;
+                    adminResults.classList.remove('hidden');
+                }
+            }
+        }
+
+        function useAbility() {
+            if (!currentPlayer) return;
+
+            database.ref('notifications').push({
+                playerName: currentPlayer.name,
+                message: `${currentPlayer.name} ได้ใช้ความสามารถ`,
+                type: 'ability',
+                timestamp: Date.now(),
+                time: new Date().toLocaleString('th-TH')
+            }).then(() => {
+                currentPlayer.abilityCount++;
+                updateAbilityStatus();
+                
+                const btn = document.getElementById('abilityBtn');
+                btn.textContent = '✅ ใช้แล้ว';
+                btn.disabled = true;
+                setTimeout(() => {
+                    btn.textContent = '✨ ใช้ความสามารถ';
+                    btn.disabled = false;
+                }, 3000);
+            });
+        }
+
+        function updateAbilityStatus() {
+            if (currentPlayer) {
+                document.getElementById('abilityStatus').textContent = `ใช้ไปแล้ว: ${currentPlayer.abilityCount} ครั้ง`;
+            }
+        }
+
+        function loginAdmin() {
+            if (document.getElementById('adminPass').value === 'firstNay') {
+                showView('adminPanel');
+                startAdminListeners();
+            } else {
+                alert('รหัสผ่านไม่ถูกต้อง');
+            }
+        }
+
+        function logoutAdmin() {
+            backToMenu();
+        }
+
+        function startAdminListeners() {
+            const gameListener = database.ref('gameState');
+            gameListener.on('value', snapshot => {
+                const state = snapshot.val();
+                if (state) {
+                    updateGamePhase(state);
+                    isVotingActive = state.isVotingActive;
+                }
+            });
+            listeners.push(gameListener);
+
+            const votesListener = database.ref('votes');
+            votesListener.on('value', snapshot => {
+                database.ref('players').once('value', ps => {
+                    allPlayers = ps.val() || {};
+                    updateVoteResults(snapshot.val());
+                });
+            });
+            listeners.push(votesListener);
+
+            const notifListener = database.ref('notifications').limitToLast(10);
+            notifListener.on('value', snapshot => {
+                const notifs = [];
+                snapshot.forEach(child => notifs.unshift(child.val()));
+                
+                const container = document.getElementById('adminNotifications');
+                if (notifs.length === 0) {
+                    container.innerHTML = '<p style="text-align: center; opacity: 0.7;">ไม่มีการแจ้งเตือน</p>';
+                } else {
+                    container.innerHTML = notifs.map(n => 
+                        `<div class="notification"><strong>${n.playerName}</strong>: ${n.message}<br><small>${n.time}</small></div>`
+                    ).join('');
+                }
+            });
+            listeners.push(notifListener);
+        }
+
+        function startVoting() {
+            database.ref('gameState').update({phase: 'voting', isVotingActive: true})
+                .then(() => alert('เริ่มโหวตแล้ว!'));
+        }
+
+        function stopVoting() {
+            database.ref('gameState').update({phase: 'day', isVotingActive: false})
+                .then(() => alert('หยุดโหวตแล้ว!'));
+        }
+
+        function setDayTime() {
+            database.ref('gameState').update({phase: 'day', isVotingActive: false})
+                .then(() => alert('เปลี่ยนเป็นกลางวันแล้ว!'));
+        }
+
+        function setNightTime() {
+            database.ref('gameState').update({phase: 'night', isVotingActive: false})
+                .then(() => alert('เปลี่ยนเป็นกลางคืนแล้ว!'));
+        }
+
+        function showAllVoteResults() {
+            database.ref('votes').once('value', snapshot => {
+                database.ref('players').once('value', ps => {
+                    allPlayers = ps.val() || {};
+                    updateVoteResults(snapshot.val());
+                });
+            });
+        }
+
+        function resetGame() {
+            if (confirm('รีเซ็ตเกมทั้งหมด?')) {
+                Promise.all([
+                    database.ref('players').remove(),
+                    database.ref('votes').remove(),
+                    database.ref('notifications').remove(),
+                    database.ref('gameState').set({phase: 'day', isVotingActive: false})
+                ]).then(() => {
+                    alert('รีเซ็ตเสร็จแล้ว!');
+                    applyTheme('day');
+                });
+            }
+        }
+
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter') {
+                if (document.getElementById('playerJoin').classList.contains('active')) {
+                    joinGame();
+                } else if (document.getElementById('adminLogin').classList.contains('active')) {
+                    loginAdmin();
+                }
+            }
+        });
+    </script>
+</body>
+</html>
